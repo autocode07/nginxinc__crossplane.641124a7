@@ -10,13 +10,29 @@ from .errors import NgxParserDirectiveError
 # TODO: raise special errors for invalid "if" args
 def _prepare_if_args(stmt):
     """Removes parentheses from an "if" directive's arguments"""
-    args = stmt['args']
-    if args and args[0].startswith('(') and args[-1].endswith(')'):
-        args[0] = args[0][1:].lstrip()
-        args[-1] = args[-1][:-1].rstrip()
-        start = int(not args[0])
-        end = len(args) - int(not args[-1])
-        args[:] = args[start:end]
+    if not stmt['args']:
+        return
+    
+    # Check if first arg starts with '(' and last arg ends with ')'
+    if len(stmt['args']) >= 1:
+        first_arg = stmt['args'][0]
+        last_arg = stmt['args'][-1]
+        
+        if first_arg.startswith('(') and last_arg.endswith(')'):
+            # Remove opening parenthesis from first argument
+            stmt['args'][0] = first_arg[1:]
+            
+            # Remove closing parenthesis from last argument
+            stmt['args'][-1] = last_arg[:-1]
+            
+            # If the first argument became empty after removing '(', remove it
+            if not stmt['args'][0]:
+                stmt['args'].pop(0)
+            
+            # If the last argument became empty after removing ')', remove it
+            # (check again since indices might have changed)
+            if stmt['args'] and not stmt['args'][-1]:
+                stmt['args'].pop()
 
 
 def parse(filename, onerror=None, catch_errors=True, ignore=(), single=False):
