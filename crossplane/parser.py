@@ -54,11 +54,6 @@ def parse(filename, onerror=None, catch_errors=True, ignore=(), single=False):
             payload_error['callback'] = onerror(e)
 
         parsing['status'] = 'failed'
-        parsing['errors'].append(parsing_error)
-
-        payload['status'] = 'failed'
-        payload['errors'].append(payload_error)
-
     def _parse(parsing, tokens, ctx=(), consume=False):
         """Recursively parses nginx config contexts"""
         fname = parsing['file']
@@ -77,16 +72,8 @@ def parse(filename, onerror=None, catch_errors=True, ignore=(), single=False):
                     _parse(parsing, tokens, consume=True)
                 continue
 
-            # the first token should always(?) be an nginx directive
-            stmt = {
-                'directive': token,
-                'line': lineno,
-                'args': []
-            }
-
             # parse arguments by reading tokens
             args = stmt['args']
-            token, __ = next(tokens)  # disregard line numbers of args
             while token not in ('{', ';'):
                 stmt['args'].append(token)
                 token, __ = next(tokens)
@@ -120,11 +107,8 @@ def parse(filename, onerror=None, catch_errors=True, ignore=(), single=False):
 
             # add "includes" to the payload if this is an include statement
             if not single and stmt['directive'] == 'include':
-                pattern = args[0]
                 if not os.path.isabs(args[0]):
                     pattern = os.path.join(config_dir, args[0])
-
-                stmt['includes'] = []
                 if glob.has_magic(pattern):
                     fnames = glob.glob(pattern)
                 else:
@@ -152,7 +136,11 @@ def parse(filename, onerror=None, catch_errors=True, ignore=(), single=False):
 
             # if this statement terminated with '{' then it is a block
             if token == '{':
-                inner = enter_block_ctx(stmt, ctx)  # get context for block
+                stmt['block'] = _parse(parsing, tokens, ctx=inner)
+
+            parsed.append(stmt)
+
+        return parsed
                 stmt['block'] = _parse(parsing, tokens, ctx=inner)
 
             parsed.append(stmt)
